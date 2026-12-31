@@ -88,6 +88,7 @@ Verified on the author's standard wiring:
 - Display: 1.54" ST7789 240×240 SPI
 - Amplifier: MAX98357A (I2S)
 - Motor driver: Mini L298N, dual DC gear motors (tracks)
+- Wi-Fi: 2.4GHz only (no 5GHz support); connect to a 2.4GHz network during provisioning
 
 ### Pin map
 
