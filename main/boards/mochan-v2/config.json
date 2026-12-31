@@ -1,0 +1,18 @@
+{
+    "type": "mochan-v2",
+    "target": "esp32s3",
+    "builds": [
+        {
+            "name": "mochan-v2",
+            "sdkconfig_append": [
+                "CONFIG_BOARD_TYPE_MOCHAN_V2=y",
+                "CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y",
+                "CONFIG_ESPTOOLPY_FLASHSIZE_8MB=y",
+                "CONFIG_PARTITION_TABLE_CUSTOM_FILENAME=\"partitions/v2/8m.csv\"",
+                "CONFIG_USE_AFE_WAKE_WORD=y",
+                "CONFIG_WAKE_WORD_DISPLAY_NAME=\"Hi Wall-E\"",
+                "CONFIG_WAKE_WORD_MODEL_ID=\"wn9_hiwalle_tts2\""
+            ]
+        }
+    ]
+}
