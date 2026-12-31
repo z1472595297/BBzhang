@@ -88,6 +88,7 @@ python3 scripts/build.py mochan-v2 --name mochan-v2
 - 显示：1.54 寸 ST7789 240×240 SPI
 - 功放：MAX98357A（I2S）
 - 电机驱动：Mini L298N，双直流减速电机（履带）
+- Wi-Fi：仅支持 2.4GHz（不支持 5GHz），配网时请连接 2.4GHz 网络
 
 ### 引脚表
 
