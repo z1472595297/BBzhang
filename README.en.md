@@ -53,6 +53,30 @@ Outputs land in `dist/`: full image (flash at 0x0), OTA app image, and the Bundl
 | Amplifier DIN / BCLK / LRC | GPIO5 / GPIO6 / GPIO43 |
 | Motors IN1 / IN2 / IN3 / IN4 | GPIO4 / GPIO3 / GPIO2 / GPIO1 |
 
+## Custom wake word
+
+**This version does not support Xiaozhi custom wake words.** It is fixed to the stock WakeNet model `wn9_hiwalle_tts2`; only "Hi Wall-E" wakes it, and changing the wake word in the Xiaozhi console has no effect. The app is compiled with `USE_AFE_WAKE_WORD` (WakeNet) and the asset pack's wake bundle contains `srmodels.bin` — neither the XiaozhiWake zero-shot engine nor the MultiNet command-word engine/model is included.
+
+### How to support custom wake words (pick one, requires a rebuild)
+
+**Option A: XiaozhiWake zero-shot custom wake word (native in Xiaozhi v2.8.1, recommended to try)**
+
+1. In `main/boards/mochan-v2/config.json` `sdkconfig_append`, switch to `CONFIG_USE_XIAOZHI_WAKE=y` (remove `CONFIG_USE_AFE_WAKE_WORD=y` and the WakeNet model lines) and select `CONFIG_XIAOZHI_WAKE_MODEL_SMALL=y` (510 KB, works on ESP32-S3 + PSRAM, more accurate than the 164 KB Tiny model).
+2. Replace the asset pack's wake bundle with the XiaozhiWake `.xzwk` model and default wake-phrase config, and repack the BundleFS assets (edit the wake bundle in `scripts/pack_bundlefs_assets.py`).
+3. Rebuild app and assets; flash the full image at `0x0` (or use local OTA "flash program" + "flash assets").
+4. The wake phrase, sensitivity_offset and pronunciation then live in NVS `xiaozhi_wake/config` and can be changed via the Xiaozhi console/config, e.g. to "Wa Li".
+
+Trade-offs: cannot run alongside WakeNet; recognition rate and false wakes need on-device testing and tuning. Flash the fix5 full image to roll back.
+
+**Option B: MultiNet command-word wake**
+
+1. Switch `sdkconfig_append` to `CONFIG_USE_CUSTOM_WAKE_WORD=y`, set the pinyin command in `CONFIG_CUSTOM_WAKE_WORD` (four syllables or more recommended; multiple near-homophone commands allowed, e.g. hai wa li), and tune `CONFIG_CUSTOM_WAKE_WORD_THRESHOLD` (smaller = more sensitive).
+2. Replace the wake bundle with the MultiNet mn4q8 model (~902 KB vs WakeNet's ~291 KB). To fit the 2 MB asset partition, drop the font from 16px 4-bit grayscale to 14px 1-bit (saves ~270 KB); eye animations and skin stay, total ~27/31 blocks.
+3. Rebuild app and assets, flash, and verify.
+
+Trade-offs: stock WakeNet cannot run in parallel; mn4q8 hit rate is below the dedicated WakeNet model and needs threshold tuning; the font gets smaller with no grayscale. Flash the fix5 full image or asset pack to switch back.
+
+
 ## Credits
 
 Assets and design reference Huy Vector's Wall-E project; upstream is Xiaozhi xiaozhi-esp32. Future updates follow Xiaozhi upstream, adapting the board support and asset packing script as needed.
