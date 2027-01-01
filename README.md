@@ -6,9 +6,9 @@
 
 | 文件 | 用途 | 刷写地址 |
 |---|---|---|
-| `wall-e-v2.8.1-mochan-fix5.bin` | 整包（bootloader+分区表+app+素材），线刷 | `0x0` |
-| `wall-e-v2.8.1-ota-app-fix4.bin` | OTA 程序包，本地 OTA「刷程序」入口 | OTA |
-| `assets-bundlefs-v3-fix5.bin` | BundleFS v3 素材包（唤醒模型/字体/眼睛动画/皮肤），可单独刷或本地 OTA「刷素材」 | `0x600000` |
+| `wall-e-v2.8.1-full.bin` | 整包（bootloader+分区表+app+素材），线刷 | `0x0` |
+| `wall-e-v2.8.1-ota.bin` | OTA 程序包，本地 OTA「刷程序」入口 | OTA |
+| `assets-bundlefs-v3.bin` | BundleFS v3 素材包（唤醒模型/字体/眼睛动画/皮肤），可单独刷或本地 OTA「刷素材」 | `0x600000` |
 
 校验（sha256）：整包 `2be626fa900c9290d31c0dad3443fa1035abc3b3181362bed70bd575adb019f5`；OTA `808bdf095aea4507b16408c9167851d008c23d6aa4a9a07b2d2ee66f0dca0ce0`；素材 `acf788a0831d35370a2be5d2c15ec91e120a357d3399c3094752d5ecb3dd7db5`。
 

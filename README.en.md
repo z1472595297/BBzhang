@@ -6,9 +6,9 @@ Wall-E robot firmware based on Xiaozhi ESP32 (xiaozhi-esp32) v2.8.1, board type 
 
 | File | Purpose | Flash address |
 |---|---|---|
-| `wall-e-v2.8.1-mochan-fix5.bin` | Full image (bootloader + partition table + app + assets), wired flashing | `0x0` |
-| `wall-e-v2.8.1-ota-app-fix4.bin` | OTA app image, local OTA "flash program" entry | OTA |
-| `assets-bundlefs-v3-fix5.bin` | BundleFS v3 asset pack (wake model / font / eye animations / skin), flash alone or via local OTA "flash assets" | `0x600000` |
+| `wall-e-v2.8.1-full.bin` | Full image (bootloader + partition table + app + assets), wired flashing | `0x0` |
+| `wall-e-v2.8.1-ota.bin` | OTA app image, local OTA "flash program" entry | OTA |
+| `assets-bundlefs-v3.bin` | BundleFS v3 asset pack (wake model / font / eye animations / skin), flash alone or via local OTA "flash assets" | `0x600000` |
 
 SHA256: full `2be626fa900c9290d31c0dad3443fa1035abc3b3181362bed70bd575adb019f5`; OTA `808bdf095aea4507b16408c9167851d008c23d6aa4a9a07b2d2ee66f0dca0ce0`; assets `acf788a0831d35370a2be5d2c15ec91e120a357d3399c3094752d5ecb3dd7db5`.
 
