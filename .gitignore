@@ -18,5 +18,5 @@ main/mmap_generate_emoji.h
 *.bin
 mmap_generate_*.h
 .clangd
-
-!assets/assets-merged.bin
+!assets/assets-bundlefs-v3.bin
+!assets-extracted/*.bin

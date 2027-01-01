@@ -428,9 +428,8 @@ int NoAudioCodecSimplexPdm::Read(int16_t* dest, int samples) {
 
     samples = bytes_read / sizeof(int16_t);
     if (input_gain_ > 0) {
-        int gain_factor = (int)input_gain_;
         for (int i = 0; i < samples; i++) {
-            int32_t amplified = dest[i] * gain_factor;
+            int32_t amplified = (int32_t)(dest[i] * input_gain_);
             dest[i] = (amplified > INT16_MAX) ? INT16_MAX : (amplified < -INT16_MAX) ? -INT16_MAX : (int16_t)amplified;
         }
     }

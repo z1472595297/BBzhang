@@ -4,6 +4,7 @@
 #include <esp_log.h>
 #include <esp_netif.h>
 #include <esp_ota_ops.h>
+#include <esp_partition.h>
 #include <esp_system.h>
 #include <esp_timer.h>
 #include <esp_wifi.h>
@@ -28,35 +29,46 @@ static esp_ota_handle_t s_ota_handle = 0;
 static const esp_partition_t* s_partition = nullptr;
 static int s_total = 0;
 static int s_received = 0;
+// Assets upload state (writes the "assets" partition directly).
+static const esp_partition_t* s_assets_partition = nullptr;
+static int s_assets_erased = 0;  // bytes erased so far (4KB sectors)
 
 static const char kUploadPage[] =
     "<!DOCTYPE html><html><head><meta charset=utf-8>"
     "<meta name=viewport content='width=device-width,initial-scale=1'>"
     "<title>Wall-E OTA</title></head><body>"
-    "<h3>Wall-E 固件升级</h3>"
+    "<h3>Wall-E 刷程序</h3>"
     "<p>选择 app 固件文件（.bin，最大 2.94MB），点上传。升级中不要断电、不要切换应用。</p>"
     "<input type=file id=f accept=.bin><br><br>"
-    "<button id=b>上传升级</button>"
+    "<button id=b>上传程序</button>"
+    "<h3>Wall-E 刷素材</h3>"
+    "<p>选择素材包文件（assets 镜像 .bin，最大 2MB），点上传。刷素材中不要断电、不要切换应用；"
+    "中断只会损坏素材，不影响程序，重新刷一次即可。</p>"
+    "<input type=file id=fa accept=.bin><br><br>"
+    "<button id=ba>上传素材</button>"
     "<p id=s></p><progress id=p value=0 max=100 style='width:100%'></progress>"
     "<script>"
-    "document.getElementById('b').onclick=async function(){"
-    "var f=document.getElementById('f').files[0];"
+    "function up(fid,base,max,label){"
+    "var f=document.getElementById(fid).files[0];"
     "var s=document.getElementById('s');var p=document.getElementById('p');"
     "if(!f){s.textContent='先选择文件';return;}"
-    "if(f.size>3080192){s.textContent='文件太大，不是 app 固件包';return;}"
-    "try{await fetch('/ota/begin?size='+f.size,{method:'POST'});}catch(e){"
-    "s.textContent='连接设备失败';return;}"
+    "if(f.size>max){s.textContent='文件太大，不是'+label+'包';return;}"
+    "fetch(base+'/begin?size='+f.size,{method:'POST'}).then(function(r){"
+    "if(!r.ok){s.textContent='设备拒绝：文件大小不对';return;}"
     "var x=new XMLHttpRequest();"
-    "x.open('POST','/ota/chunk?offset=0');"
+    "x.open('POST',base+'/chunk?offset=0');"
     "x.upload.onprogress=function(e){"
     "if(e.lengthComputable){var pct=Math.round(e.loaded*100/e.total);p.value=pct;"
     "s.textContent='上传中 '+pct+'%（'+Math.round(e.loaded/1024)+'KB/'+Math.round(e.total/1024)+'KB）';}};"
     "x.onload=function(){try{var j=JSON.parse(x.responseText);"
-    "if(j.done){p.value=100;s.textContent='升级成功，设备正在重启';}"
+    "if(j.done){p.value=100;s.textContent='刷写成功，设备正在重启';}"
     "else s.textContent='上传未完成，已收 '+j.offset+' 字节';}"
     "catch(e){s.textContent=x.responseText;}};"
     "x.onerror=function(){s.textContent='上传中断，请重新上传';};"
-    "x.send(f);};"
+    "x.send(f);"
+    "}).catch(function(){s.textContent='连接设备失败';});}"
+    "document.getElementById('b').onclick=function(){up('f','/ota',3080192,' app 固件');};"
+    "document.getElementById('ba').onclick=function(){up('fa','/assets',2097152,'素材');};"
     "</script></body></html>";
 
 static std::string GetStaIp() {
@@ -181,6 +193,8 @@ static void ResetOtaState() {
         s_ota_handle = 0;
     }
     s_partition = nullptr;
+    s_assets_partition = nullptr;
+    s_assets_erased = 0;
     s_total = 0;
     s_received = 0;
     s_uploading = false;
@@ -283,6 +297,89 @@ static esp_err_t ChunkHandler(httpd_req_t* req) {
     return ESP_OK;
 }
 
+
+static esp_err_t AssetsBeginHandler(httpd_req_t* req) {
+    int size = QueryInt(req, "size", 0);
+    const esp_partition_t* partition = esp_partition_find_first(
+        ESP_PARTITION_TYPE_DATA, ESP_PARTITION_SUBTYPE_ANY, "assets");
+    if (partition == nullptr || size <= 0 || size > 2097152 ||
+        size > static_cast<int>(partition->size)) {
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "bad assets size");
+        return ESP_FAIL;
+    }
+    ResetOtaState();
+    s_assets_partition = partition;
+    s_assets_erased = 0;
+    s_total = size;
+    s_received = 0;
+    s_uploading = true;
+    ShowProgress("接收素材 0%");
+    ESP_LOGI(TAG, "Assets begin, size=%d", size);
+    return SendStatus(req, false);
+}
+
+static esp_err_t AssetsChunkHandler(httpd_req_t* req) {
+    int offset = QueryInt(req, "offset", -1);
+    if (s_assets_partition == nullptr || offset != s_received ||
+        req->content_len <= 0 || s_received + req->content_len > s_total) {
+        return SendStatus(req, false);
+    }
+    static char buf[16384];
+    int remaining = req->content_len;
+    while (remaining > 0) {
+        int received = httpd_req_recv(
+            req, buf, remaining < (int)sizeof(buf) ? remaining : (int)sizeof(buf));
+        if (received <= 0) {
+            ESP_LOGW(TAG, "assets chunk recv failed at %d/%d", s_received, s_total);
+            return ESP_FAIL;
+        }
+        // Erase 4KB sectors on demand ahead of the write position so the
+        // upload never stalls on a full-partition erase.
+        int write_end = s_received + received;
+        int erase_to = (write_end + 4095) & ~4095;
+        if (erase_to > s_assets_erased) {
+            if (esp_partition_erase_range(s_assets_partition, s_assets_erased,
+                                          erase_to - s_assets_erased) != ESP_OK) {
+                ShowProgress("刷素材失败：擦除错误");
+                ResetOtaState();
+                httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
+                                    "assets erase failed");
+                return ESP_FAIL;
+            }
+            s_assets_erased = erase_to;
+        }
+        if (esp_partition_write(s_assets_partition, s_received, buf, received) !=
+            ESP_OK) {
+            ShowProgress("刷素材失败：写入错误");
+            ResetOtaState();
+            httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR,
+                                "assets write failed");
+            return ESP_FAIL;
+        }
+        remaining -= received;
+        s_received += received;
+        int pct_now = s_total > 0 ? s_received * 100 / s_total : 0;
+        static int last_pct = -1;
+        if (pct_now != last_pct) {
+            last_pct = pct_now;
+            char text[56];
+            snprintf(text, sizeof(text), "接收素材 %d%% %dKB/%dKB", pct_now,
+                     s_received / 1024, s_total / 1024);
+            ShowProgress(text);
+        }
+    }
+    ESP_LOGI(TAG, "Assets chunk ok, %d/%d", s_received, s_total);
+    if (s_received < s_total) {
+        return SendStatus(req, false);
+    }
+    ShowProgress("素材刷写成功，正在重启");
+    SendStatus(req, true);
+    ESP_LOGI(TAG, "Assets done, rebooting");
+    vTaskDelay(pdMS_TO_TICKS(1000));
+    esp_restart();
+    return ESP_OK;
+}
+
 void ToggleLocalOta() {
     if (s_server != nullptr) {
         StopLocalOta();
@@ -326,6 +423,16 @@ void ToggleLocalOta() {
     httpd_register_uri_handler(s_server, &begin_uri);
     httpd_register_uri_handler(s_server, &status_uri);
     httpd_register_uri_handler(s_server, &chunk_uri);
+    httpd_uri_t assets_begin_uri = {.uri = "/assets/begin",
+                                    .method = HTTP_POST,
+                                    .handler = AssetsBeginHandler,
+                                    .user_ctx = nullptr};
+    httpd_uri_t assets_chunk_uri = {.uri = "/assets/chunk",
+                                    .method = HTTP_POST,
+                                    .handler = AssetsChunkHandler,
+                                    .user_ctx = nullptr};
+    httpd_register_uri_handler(s_server, &assets_begin_uri);
+    httpd_register_uri_handler(s_server, &assets_chunk_uri);
 
     if (s_timer == nullptr) {
         esp_timer_create_args_t args = {.callback = IdleTimeout,

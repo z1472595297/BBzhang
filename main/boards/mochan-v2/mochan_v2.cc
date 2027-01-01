@@ -141,6 +141,13 @@ public:
             AUDIO_I2S_SPK_GPIO_BCLK, AUDIO_I2S_SPK_GPIO_LRCK,
             AUDIO_I2S_SPK_GPIO_DOUT, AUDIO_PDM_MIC_GPIO_CLK,
             AUDIO_PDM_MIC_GPIO_DATA);
+        // Bare PDM mic has no hardware gain; amplify 1.5x in software so
+        // the first wake-word call after boot is heard reliably.
+        static bool input_gain_set = [] {
+            audio_codec.SetInputGain(1.5f);
+            return true;
+        }();
+        (void)input_gain_set;
         return &audio_codec;
     }
 

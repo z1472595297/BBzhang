@@ -1,120 +1,58 @@
-# Wall-E AI Firmware (Xiaozhi v2.7.0 Port)
+# Wall-E Robot Firmware (Xiaozhi v2.8.1 / mochan-v2)
 
-English | [简体中文](README.md)
+Wall-E robot firmware based on Xiaozhi ESP32 (xiaozhi-esp32) v2.8.1, board type `mochan-v2`. Hardware: Seeed XIAO ESP32-S3 Sense (8MB Flash + 8MB PSRAM), ST7789 240x240 display, MAX98357 amplifier, Mini L298N dual motor driver. fix5 fixes the wake-word crash and runs stably; future updates follow Xiaozhi upstream releases.
 
-A port of Huy Vector's Wall-E AI desktop robot firmware from the stock v2.4.0 to Xiaozhi (xiaozhi-esp32) v2.7.0, board type `mochan-v2`. Flash and go: "Hi Wall-E" wake word, voice chat, animated eyes, on-screen chat text, track motor control (MCP tools), camera preview, plus a built-in local web OTA updater.
+## Firmware files
 
-## Using the firmware packages
+| File | Purpose | Flash address |
+|---|---|---|
+| `wall-e-v2.8.1-mochan-fix5.bin` | Full image (bootloader + partition table + app + assets), wired flashing | `0x0` |
+| `wall-e-v2.8.1-ota-app-fix4.bin` | OTA app image, local OTA "flash program" entry | OTA |
+| `assets-bundlefs-v3-fix5.bin` | BundleFS v3 asset pack (wake model / font / eye animations / skin), flash alone or via local OTA "flash assets" | `0x600000` |
 
-The release contains two packages from the same build, for different purposes:
+SHA256: full `2be626fa900c9290d31c0dad3443fa1035abc3b3181362bed70bd575adb019f5`; OTA `808bdf095aea4507b16408c9167851d008c23d6aa4a9a07b2d2ee66f0dca0ce0`; assets `acf788a0831d35370a2be5d2c15ec91e120a357d3399c3094752d5ecb3dd7db5`.
 
-| File | Purpose |
-|---|---|
-| `wall-e-v2.7.0-full.bin` | Full image, USB flashing at address `0x0` |
-| `wall-e-v2.7.0-ota.bin` | OTA image (app only), uploaded via the local OTA web page |
+## Flashing
 
-### USB flashing (first install / recovery)
+- Wired: flash the full image at `0x0` with esptool or a GUI flasher.
+- Assets only: flash the asset pack at `0x600000`; the program stays untouched.
+- Local OTA: the device exposes two entries, "flash program" and "flash assets", for the OTA image and asset pack respectively.
+- Rollback: flash an older full image at `0x0`.
 
-Flash the full image at `0x0` with a web flasher (e.g. ESP Web Tools in Chrome/Edge) or esptool:
+## Usage
 
-```sh
-python3 -m esptool --chip esp32s3 write-flash 0x0 wall-e-v2.7.0-full.bin
-```
-
-After flashing, redo Wi-Fi provisioning and bind the device in the Xiaozhi console (below).
-
-### Wi-Fi provisioning and binding
-
-1. Follow the screen: join the device hotspot with your phone, open `192.168.4.1`, pick your Wi-Fi and enter the password.
-2. Once online, the screen shows a binding code; add the device in the Xiaozhi console (xiaozhi.me).
-3. Persona, voice and model are configured in the Xiaozhi console; motor tool descriptions are built into the firmware.
-
-Changing Wi-Fi: single-click BOOT during boot to enter provisioning; if the old network is gone, provisioning starts automatically after ~60 seconds.
-
-### Local OTA update (no cable needed afterwards)
-
-1. Hold BOOT for 2 seconds; the screen shows "OTA升级" and an address such as `http://192.168.x.x/`.
-2. On the same LAN, open that address in a browser and upload `wall-e-v2.7.0-ota.bin`.
-3. Both the phone and the device screen show live percentage and transferred/total size; don't switch apps or cut power during upload.
-4. On success the device switches partition and reboots; on failure it stays on the old version. Hold BOOT again to exit; the page auto-closes after 5 minutes if never opened.
-
-Note: the OTA image must be under ~2.94MB (OTA partition size); the full image cannot be used for OTA.
-
-### Buttons
-
-- Single-click BOOT: provisioning during boot; start/stop chat otherwise.
-- Hold BOOT 2s: toggle the local OTA page.
-- Wake word: "Hi Wall-E".
+- Provisioning: follow the on-screen prompts, join the device hotspot with your phone, open `192.168.4.1`, pick your 2.4GHz Wi-Fi (5GHz not supported) and enter the password. Once online the screen shows a binding code; add the device in the Xiaozhi console (xiaozhi.me). Persona, voice and model are configured there. To change Wi-Fi, single-click BOOT during boot to re-enter provisioning; if the old network is gone it enters provisioning automatically after ~60s.
+- Wake word: say "Hi Wall-E" (stock WakeNet model `wn9_hiwalle_tts2`).
+- Button: single-click BOOT during boot for provisioning, otherwise start/end a conversation; hold BOOT 2s to toggle the local OTA page (full-screen address, auto-closes after 5 min unused; do not switch apps or cut power while uploading).
 
 ## Building from source
 
-### Requirements
+Toolchain: ESP-IDF release/v6.1. After cloning ESP-IDF and installing tools:
 
-- ESP-IDF `release/v6.1` (minimum v6.0.1; 5.x not supported)
-- Target ESP32-S3, 8MB flash
-
-### One-command build
-
-```sh
-source /path/to/esp-idf/export.sh
+```bash
+. $IDF_PATH/export.sh
 ./build.sh
 ```
 
-Outputs land in `dist/`: `wall-e-v2.7.0-full.bin` (USB) and `wall-e-v2.7.0-ota.bin` (OTA).
+Outputs land in `dist/`: full image (flash at 0x0), OTA app image, and the BundleFS asset pack. Equivalent manual steps: `python3 scripts/build.py mochan-v2 --name mochan-v2` for the app, `python3 scripts/pack_bundlefs_assets.py` for assets, then merge with esptool merge-bin (see build.sh).
 
-Equivalent manual build:
+`sdkconfig` already contains the mochan-v2 configuration (wake word `Hi Wall-E` / `wn9_hiwalle_tts2`). Pack assets with `scripts/pack_bundlefs_assets.py` (fixed version: strips the legacy ZZ entry prefix and uses the complete 291053-byte srmodels without truncation); asset sources live in `assets-extracted/`.
 
-```sh
-python3 scripts/build.py mochan-v2 --name mochan-v2
-# app image at build/xiaozhi.bin; build.sh merges the full image with esptool
-```
+## Code layout
 
-### Code layout
+- Board: `main/boards/mochan-v2/` (display/audio/motor pins and init)
+- Assets: `main/assets/` (BundleFS mount and apply)
+- Partitions: `partitions/` (8MB: ota_0/ota_1 0x2f0000 each, assets 2MB at 0x600000)
 
-- Board code: `main/boards/mochan-v2/` (`mochan_v2.cc` board init, `motor_controller.*` motors + MCP tools, `local_ota.*` local OTA, `config.h` pins, `config.json` build config)
-- Board registration: `BOARD_TYPE_MOCHAN_V2` in `main/Kconfig.projbuild`, mochan-v2 branch in `main/CMakeLists.txt`
-- Partition table: `partitions/v2/8m.csv` (dual 3.0MB OTA slots + 2MB assets @0x600000)
-- Assets pack: `assets/assets-merged.bin` (font + wake-word model + eye animations), merged into the full image by build.sh
+## Pin map
 
-Change pins in `config.h`, motor logic in `motor_controller.cc`, OTA behavior in `local_ota.cc`.
-
-## Tested hardware reference
-
-Verified on the author's standard wiring:
-
-- MCU: Seeed XIAO ESP32-S3 Sense, ESP32-S3, 8MB flash + 8MB PSRAM, native USB
-- Camera: OV3660 (Sense expansion board)
-- Microphone: PDM mic on the Sense expansion board
-- Display: 1.54" ST7789 240×240 SPI
-- Amplifier: MAX98357A (I2S)
-- Motor driver: Mini L298N, dual DC gear motors (tracks)
-- Wi-Fi: 2.4GHz only (no 5GHz support); connect to a 2.4GHz network during provisioning
-
-### Pin map
-
-XIAO pads to GPIO: D0=1 D1=2 D2=3 D3=4 D4=5 D5=6 D6=43 D7=44 D8=7 D9=8 D10=9
-
-| Function | Wiring |
+| Function | Pins |
 |---|---|
-| ST7789 display | SCL=D10(GPIO9), SDA=D9(GPIO8), RST=D8(GPIO7), DC=D7(GPIO44), CS to GND, BL to 3V3, VCC=3V3 |
-| MAX98357A amp | DIN=D4(GPIO5), BCLK=D5(GPIO6), LRC=D6(GPIO43), VIN=3V3 |
-| Mini L298N motors | IN1=D3(GPIO4), IN2=D2(GPIO3), IN3=D1(GPIO2), IN4=D0(GPIO1); Motor A (IN1/IN2) = left track, Motor B (IN3/IN4) = right track |
-| PDM microphone | CLK=GPIO42, DATA=GPIO41 (Sense board) |
-| OV3660 camera | XCLK=10, PCLK=13, VSYNC=38, HREF=47, SIOD=40, SIOC=39, D0–D7=15/17/18/16/14/12/11/48 (Sense board) |
-| BOOT button | GPIO0 |
-| Onboard LED | GPIO21 |
-
-Display parameters match the stock firmware: SPI2, mode 3, 20MHz, invert=true.
-
-## Assets provenance
-
-`assets/assets-merged.bin` is a merged assets pack: new font (font_noto_sans_common_16_4) + stock wake-word model (srmodels, "Hi Wall-E") + stock eye-animation GIFs. The eye animations and wake-word model were extracted from Huy Vector's stock v2.4.0 firmware and remain the author's copyright; they are included only so identical hardware works out of the box, and will be removed on the author's request.
+| Display SCL / SDA | GPIO9 / GPIO8 |
+| Display RST / DC | GPIO7 / GPIO44 (CS unconnected, SPI mode 3, 20MHz, invert on) |
+| Amplifier DIN / BCLK / LRC | GPIO5 / GPIO6 / GPIO43 |
+| Motors IN1 / IN2 / IN3 / IN4 | GPIO4 / GPIO3 / GPIO2 / GPIO1 |
 
 ## Credits
 
-- Hardware and stock firmware: [Huy Vector](https://www.huyvector.org/robots-kinetic/wall-e-ai), installer https://huyvector.github.io/wall-e-ai-installer/
-- Upstream firmware: [Xiaozhi xiaozhi-esp32](https://github.com/78/xiaozhi-esp32) (v2.7.0); upstream README preserved as [README.upstream.md](README.upstream.md)
-
-## License
-
-MIT, see [LICENSE](LICENSE) (same as upstream; author's assets excluded, see above).
+Assets and design reference Huy Vector's Wall-E project; upstream is Xiaozhi xiaozhi-esp32. Future updates follow Xiaozhi upstream, adapting the board support and asset packing script as needed.

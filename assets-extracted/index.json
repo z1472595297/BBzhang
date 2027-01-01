@@ -1,0 +1,52 @@
+ZZ{
+    "version": 1,
+    "srmodels": "srmodels.bin",
+    "text_font": "font_noto_sans_common_14_1.bin",
+    "text_font_meta": {
+        "charset": "common",
+        "size": 14,
+        "bpp": 1,
+        "bundle": "noto-v1"
+    },
+    "emoji_collection": [
+        {
+            "name": "eyes_shake",
+            "file": "eyes_shake.gif"
+        },
+        {
+            "name": "sad_eyes",
+            "file": "sad_eyes.gif"
+        },
+        {
+            "name": "nhin duoi phai",
+            "file": "nhin duoi phai.gif"
+        },
+        {
+            "name": "nhin tren trai",
+            "file": "nhin tren trai.gif"
+        },
+        {
+            "name": "nhin tren phai",
+            "file": "nhin tren phai.gif"
+        },
+        {
+            "name": "angry_eyes",
+            "file": "angry_eyes.gif"
+        },
+        {
+            "name": "nhin duoi trai",
+            "file": "nhin duoi trai.gif"
+        },
+        {
+            "name": "happy_eyes",
+            "file": "happy_eyes.gif"
+        },
+        {
+            "name": "suspicious_eyes",
+            "file": "suspicious_eyes.gif"
+        },
+        {
+            "name": "eyes_nomal",
+            "file": "eyes_nomal.gif"
+        }
+    ]
